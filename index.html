@@ -3,19 +3,20 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Retouche Photo - Désaturation Sélective</title>
+    <title>Retouche Photo - Coloration Sélective</title>
     <style>
         :root {
-            --bg-color: #1e1e24;
-            --card-bg: #2a2a32;
-            --accent-color: #00adb5;
-            --text-color: #eeeeee;
+            --primary: #4f46e5;
+            --primary-hover: #4338ca;
+            --background: #f8fafc;
+            --panel: #ffffff;
+            --text: #1e293b;
         }
 
         body {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background-color: var(--bg-color);
-            color: var(--text-color);
+            background-color: var(--background);
+            color: var(--text);
             margin: 0;
             padding: 20px;
             display: flex;
@@ -24,267 +25,308 @@
         }
 
         h1 {
-            margin-bottom: 10px;
-            color: var(--accent-color);
-        }
-
-        p {
-            color: #b9bbbe;
-            text-align: center;
-            max-width: 600px;
             margin-bottom: 20px;
-        }
-
-        .container {
-            background-color: var(--card-bg);
-            padding: 25px;
-            border-radius: 12px;
-            box-shadow: 0 8px 24px rgba(0,0,0,0.3);
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 20px;
-            max-width: 90%;
+            color: var(--primary);
         }
 
         .controls {
+            background: var(--panel);
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);
             display: flex;
             flex-wrap: wrap;
             gap: 20px;
             align-items: center;
-            justify-content: center;
+            margin-bottom: 20px;
+            max-width: 800px;
+            width: 100%;
         }
 
-        /* Style des boutons */
-        .btn-input {
+        .control-group {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        label {
+            font-weight: 600;
+            font-size: 0.9rem;
+        }
+
+        input[type="file"] {
             display: none;
         }
 
         .btn {
-            background-color: var(--accent-color);
+            background-color: var(--primary);
             color: white;
             padding: 10px 20px;
-            border-radius: 6px;
+            border-radius: 8px;
             cursor: pointer;
-            font-weight: bold;
-            transition: background 0.2s;
+            font-weight: 600;
             border: none;
-            text-decoration: none;
+            transition: background 0.2s;
+            text-align: center;
         }
 
         .btn:hover {
-            background-color: #008c95;
+            background-color: var(--primary-hover);
         }
 
         .btn:disabled {
-            background-color: #4a4a52;
+            background-color: #cbd5e1;
             cursor: not-allowed;
         }
 
-        /* Slider */
-        .slider-group {
+        .slider-container {
             display: flex;
-            flex-direction: column;
             align-items: center;
-            gap: 5px;
+            gap: 10px;
         }
 
-        .slider-group input {
-            width: 200px;
-            accent-color: var(--accent-color);
-        }
-
-        /* Zone d'affichage de l'image */
-        .canvas-container {
+        .workspace {
             position: relative;
+            margin-top: 10px;
             max-width: 100%;
-            max-height: 70vh;
-            overflow: auto;
-            border: 2px dashed #4a4a52;
+            box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1);
             border-radius: 8px;
-            background-color: #111;
-            display: flex;
-            justify-content: center;
-            align-items: center;
+            overflow: hidden;
+            background: #e2e8f0;
         }
 
         canvas {
+            display: block;
             max-width: 100%;
             height: auto;
             cursor: crosshair;
-            display: block;
         }
 
-        .color-preview {
-            width: 24px;
-            height: 24px;
-            border-radius: 50%;
+        /* Style des stickers (marqueurs de points) */
+        .marker {
+            position: absolute;
+            width: 16px;
+            height: 16px;
+            background-color: #ef4444;
             border: 2px solid white;
-            display: inline-block;
-            vertical-align: middle;
-            background-color: transparent;
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            cursor: pointer;
+            box-shadow: 0 0 4px rgba(0,0,0,0.5);
+            transition: transform 0.1s;
+        }
+
+        .marker:hover {
+            transform: translate(-50%, -50%) scale(1.3);
+            background-color: #dc2626;
+        }
+
+        .marker::after {
+            content: '×';
+            color: white;
+            font-size: 12px;
+            font-weight: bold;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
         }
     </style>
 </head>
 <body>
 
-    <h1>Désaturation Sélective</h1>
-    <p>Uploadez une image, cliquez sur une couleur à préserver, puis ajustez le curseur pour élargir ou réduire la tolérance de la couleur.</p>
+    <h1>Retouche Photo : Couleur Ciblée</h1>
 
-    <div class="container">
-        <div class="controls">
-            <!-- Upload -->
-            <label for="upload-input" class="btn">Choisir une photo</label>
-            <input type="file" id="upload-input" class="btn-input" accept="image/*">
+    <div class="controls">
+        <label class="btn" for="upload">📁 Choisir une photo</label>
+        <input type="file" id="upload" accept="image/*">
 
-            <!-- Slider Seuil -->
-            <div class="slider-group">
-                <label for="threshold-slider">Seuil de proximité : <span id="threshold-val">30</span></label>
-                <input type="range" id="threshold-slider" min="0" max="150" value="30" disabled>
+        <div class="control-group">
+            <label for="threshold">Seuil de proximité : <span id="threshold-val">30</span></label>
+            <div class="slider-container">
+                <input type="viewport" type="range" id="threshold" min="0" max="150" value="30">
             </div>
-
-            <!-- Couleur sélectionnée -->
-            <div>
-                Couleur cible : <div id="color-indicator" class="color-preview"></div>
-            </div>
-
-            <!-- Téléchargement -->
-            <a id="download-btn" class="btn" style="display: none;">Télécharger le résultat</a>
         </div>
 
-        <!-- Zone d'affichage -->
-        <div class="canvas-container">
-            <canvas id="photo-canvas"></canvas>
-        </div>
+        <button id="download" class="btn" disabled>📥 Télécharger le résultat</button>
+    </div>
+
+    <!-- Zone contenant le canvas et les stickers -->
+    <div class="workspace" id="workspace" style="display: none;">
+        <canvas id="canvas"></canvas>
     </div>
 
     <script>
-        const uploadInput = document.getElementById('upload-input');
-        const canvas = document.getElementById('photo-canvas');
-        const ctx = canvas.getContext('2d');
-        const thresholdSlider = document.getElementById('threshold-slider');
+        const upload = document.getElementById('upload');
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d', { willReadFrequently: true });
+        const workspace = document.getElementById('workspace');
+        const thresholdSlider = document.getElementById('threshold');
         const thresholdVal = document.getElementById('threshold-val');
-        const colorIndicator = document.getElementById('color-indicator');
-        const downloadBtn = document.getElementById('download-btn');
+        const downloadBtn = document.getElementById('download');
 
-        let originalImage = new Image();
-        let selectedColor = null; // Stockera l'objet {r, g, b} du pixel cliqué
+        let originalImage = null; // Stocke l'image source
+        let selectedColors = [];  // Tableau des couleurs sélectionnées {r, g, b, x, y} (coordonnées canvas réelles)
 
-        // 1. Gestion de l'upload de l'image
-        uploadInput.addEventListener('change', (e) => {
+        // 1. Chargement de l'image
+        upload.addEventListener('change', (e) => {
             const file = e.target.files[0];
             if (!file) return;
 
             const reader = new FileReader();
             reader.onload = (event) => {
+                originalImage = new Image();
+                originalImage.onload = () => {
+                    // Initialisation du canvas à la taille réelle de l'image
+                    canvas.width = originalImage.width;
+                    canvas.height = originalImage.height;
+                    
+                    // Reset des points précédents
+                    selectedColors = [];
+                    clearMarkers();
+
+                    // Affichage initial
+                    ctx.drawImage(originalImage, 0, 0);
+                    workspace.style.display = 'block';
+                    downloadBtn.disabled = false;
+                };
                 originalImage.src = event.target.result;
             };
             reader.readAsDataURL(file);
         });
 
-        // Quand l'image est chargée, on l'affiche dans le canvas
-        originalImage.onload = () => {
-            // Ajustement de la taille du canvas à l'image réelle
-            canvas.width = originalImage.naturalWidth;
-            canvas.height = originalImage.naturalHeight;
-            
-            // Dessin initial
-            ctx.drawImage(originalImage, 0, 0);
-            
-            // Activation du slider et reset de la couleur sélectionnée
-            thresholdSlider.disabled = false;
-            selectedColor = null;
-            colorIndicator.style.backgroundColor = 'transparent';
-            downloadBtn.style.display = 'none';
-        };
-
-        // 2. Clic sur la photo pour sélectionner le pixel original
+        // 2. Clic sur le canvas pour sélectionner un pixel
         canvas.addEventListener('click', (e) => {
-            if (!originalImage.src) return;
+            if (!originalImage) return;
 
-            // Calculer la position réelle du clic par rapport à la taille affichée du canvas
+            // Calcul des coordonnées réelles dans le canvas (car le canvas peut être redimensionné par le CSS)
             const rect = canvas.getBoundingClientRect();
             const scaleX = canvas.width / rect.width;
             const scaleY = canvas.height / rect.height;
 
-            const x = Math.floor((e.clientX - rect.left) * scaleX);
-            const y = Math.floor((e.clientY - rect.top) * scaleY);
+            const canvasX = Math.round((e.clientX - rect.left) * scaleX);
+            const canvasY = Math.round((e.clientY - rect.top) * scaleY);
 
-            // Créer un canvas temporaire pour lire le pixel de l'image ORIGINALE pure
-            const tempCanvas = document.createElement('canvas');
-            tempCanvas.width = canvas.width;
-            tempCanvas.height = canvas.height;
-            const tempCtx = tempCanvas.getContext('2d');
-            tempCtx.drawImage(originalImage, 0, 0);
-
-            // Récupérer la couleur (RGBA) du pixel cliqué
-            const pixelData = tempCtx.getImageData(x, y, 1, 1).data;
+            // Récupération de la couleur du pixel sur l'image originale
+            // On dessine temporairement l'original pour choper le bon pixel non altéré
+            ctx.drawImage(originalImage, 0, 0);
+            const pixelData = ctx.getImageData(canvasX, canvasY, 1, 1).data;
             
-            selectedColor = {
+            const newColor = {
                 r: pixelData[0],
                 g: pixelData[1],
-                b: pixelData[2]
+                b: pixelData[2],
+                // On stocke aussi la position relative (%) pour placer le sticker HTML correctement
+                pctX: ((e.clientX - rect.left) / rect.width) * 100,
+                pctY: ((e.clientY - rect.top) / rect.height) * 100,
+                id: Date.now() // ID unique pour suppression
             };
 
-            // Mettre à jour l'aperçu visuel de la couleur choisie
-            colorIndicator.style.backgroundColor = `rgb(${selectedColor.r}, ${selectedColor.g}, ${selectedColor.b})`;
-
-            // Appliquer l'effet
+            selectedColors.push(newColor);
+            createMarker(newColor);
             applyFilter();
         });
 
-        // 3. Gestion des changements du slider
-        thresholdSlider.addEventListener('input', (e) => {
-            thresholdVal.innerText = e.target.value;
-            if (selectedColor) {
-                applyFilter();
-            }
-        });
-
-        // 4. Algorithme de traitement de l'image
+        // 3. Application du filtre Nuances de gris / Couleur sélective
         function applyFilter() {
-            if (!selectedColor) return;
+            if (!originalImage) return;
 
-            const threshold = parseInt(thresholdSlider.value);
-
-            // On redessine l'image de base propre sur le canvas
+            // On repart toujours de l'image originale
             ctx.drawImage(originalImage, 0, 0);
+            
+            // Si aucune couleur n'est sélectionnée, on laisse l'image d'origine
+            if (selectedColors.length === 0) return;
 
-            // On récupère les pixels
             const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
             const data = imageData.data;
+            const threshold = parseInt(thresholdSlider.value);
 
-            // Boucle à travers tous les pixels (incrément de 4 pour R, G, B, A)
+            // Parcours de tous les pixels (incrément de 4 pour RGBA)
             for (let i = 0; i < data.length; i += 4) {
                 const r = data[i];
-                const g = data[i + 1];
-                const b = data[i + 2];
+                const g = data[i+1];
+                const b = data[i+2];
 
-                // Calcul de la distance euclidienne de couleur dans l'espace RGB
-                const distance = Math.sqrt(
-                    Math.pow(r - selectedColor.r, 2) +
-                    Math.pow(g - selectedColor.g, 2) +
-                    Math.pow(b - selectedColor.b, 2)
-                );
+                let keepColor = false;
 
-                // Si la couleur est trop éloignée de la couleur cible, on la passe en niveaux de gris
-                if (distance > threshold) {
-                    // Formule standard de luminance pour les nuances de gris
-                    const gray = 0.299 * r + 0.587 * g + 0.114 * b;
-                    data[i]     = gray; // Rouge
-                    data[i + 1] = gray; // Vert
-                    data[i + 2] = gray; // Bleu
+                // Vérification de la proximité avec TOUTES les couleurs sélectionnées
+                for (let color of selectedColors) {
+                    // Distance euclidienne dans l'espace colorimétrique RVB
+                    const distance = Math.sqrt(
+                        Math.pow(r - color.r, 2) +
+                        Math.pow(g - color.g, 2) +
+                        Math.pow(b - color.b, 2)
+                    );
+
+                    if (distance <= threshold) {
+                        keepColor = true;
+                        break; // Proche d'au moins une couleur, on garde !
+                    }
+                }
+
+                // Si le pixel n'est pas proche, on le passe en nuances de gris
+                if (!keepColor) {
+                    // Formule standard de luminance pour le gris
+                    const grayscale = 0.299 * r + 0.587 * g + 0.114 * b;
+                    data[i] = grayscale;     // R
+                    data[i+1] = grayscale;   // V
+                    data[i+2] = grayscale;   // B
                 }
             }
 
-            // On réinjecte les données modifiées dans le canvas
+            // Réécriture des pixels modifiés sur le canvas
             ctx.putImageData(imageData, 0, 0);
-
-            // Préparation du bouton de téléchargement
-            downloadBtn.href = canvas.toDataURL('image/jpeg');
-            downloadBtn.download = 'photo_retouchee.jpg';
-            downloadBtn.style.display = 'inline-block';
         }
+
+        // 4. Gestion des stickers (Marqueurs)
+        function createMarker(colorObj) {
+            const marker = document.createElement('div');
+            marker.className = 'marker';
+            marker.style.left = `${colorObj.pctX}%`;
+            marker.style.top = `${colorObj.pctY}%`;
+            marker.dataset.id = colorObj.id;
+            
+            // Événement pour supprimer le point au clic sur le sticker
+            marker.addEventListener('click', (e) => {
+                e.stopPropagation(); // Empêche de recréer un point en cliquant au même endroit
+                
+                // Supprime de la liste des couleurs
+                selectedColors = selectedColors.filter(c => c.id !== parseInt(marker.dataset.id));
+                // Supprime le sticker du DOM
+                marker.remove();
+                // Recalcule l'image
+                applyFilter();
+            });
+
+            workspace.appendChild(marker);
+        }
+
+        function clearMarkers() {
+            const markers = document.querySelectorAll('.marker');
+            markers.forEach(m => m.remove());
+        }
+
+        // 5. Événement Slider
+        thresholdSlider.addEventListener('input', (e) => {
+            thresholdVal.textContent = e.target.value;
+            applyFilter();
+        });
+
+        // 6. Téléchargement de l'image
+        downloadBtn.addEventListener('click', () => {
+            if (!originalImage) return;
+            
+            const link = document.createElement('a');
+            link.download = 'photo_retouchee.png';
+            link.href = canvas.toDataURL('image/png');
+            link.click();
+        });
+
+        // Gestion du redimensionnement de la fenêtre pour repositionner (visuellement) les stickers
+        window.addEventListener('resize', () => {
+            if(selectedColors.length === 0) return;
+            // Les positions étant en %, le CSS gère déjà bien le replacement responsive.
+        });
     </script>
 </body>
 </html>
