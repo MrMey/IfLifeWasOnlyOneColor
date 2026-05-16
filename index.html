@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Retouche Photo - Désaturation Sélective</title>
+    <style>
+        :root {
+            --bg-color: #1e1e24;
+            --card-bg: #2a2a32;
+            --accent-color: #00adb5;
+            --text-color: #eeeeee;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        h1 {
+            margin-bottom: 10px;
+            color: var(--accent-color);
+        }
+
+        p {
+            color: #b9bbbe;
+            text-align: center;
+            max-width: 600px;
+            margin-bottom: 20px;
+        }
+
+        .container {
+            background-color: var(--card-bg);
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.3);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+            max-width: 90%;
+        }
+
+        .controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 20px;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Style des boutons */
+        .btn-input {
+            display: none;
+        }
+
+        .btn {
+            background-color: var(--accent-color);
+            color: white;
+            padding: 10px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background 0.2s;
+            border: none;
+            text-decoration: none;
+        }
+
+        .btn:hover {
+            background-color: #008c95;
+        }
+
+        .btn:disabled {
+            background-color: #4a4a52;
+            cursor: not-allowed;
+        }
+
+        /* Slider */
+        .slider-group {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .slider-group input {
+            width: 200px;
+            accent-color: var(--accent-color);
+        }
+
+        /* Zone d'affichage de l'image */
+        .canvas-container {
+            position: relative;
+            max-width: 100%;
+            max-height: 70vh;
+            overflow: auto;
+            border: 2px dashed #4a4a52;
+            border-radius: 8px;
+            background-color: #111;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        canvas {
+            max-width: 100%;
+            height: auto;
+            cursor: crosshair;
+            display: block;
+        }
+
+        .color-preview {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            border: 2px solid white;
+            display: inline-block;
+            vertical-align: middle;
+            background-color: transparent;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Désaturation Sélective</h1>
+    <p>Uploadez une image, cliquez sur une couleur à préserver, puis ajustez le curseur pour élargir ou réduire la tolérance de la couleur.</p>
+
+    <div class="container">
+        <div class="controls">
+            <!-- Upload -->
+            <label for="upload-input" class="btn">Choisir une photo</label>
+            <input type="file" id="upload-input" class="btn-input" accept="image/*">
+
+            <!-- Slider Seuil -->
+            <div class="slider-group">
+                <label for="threshold-slider">Seuil de proximité : <span id="threshold-val">30</span></label>
+                <input type="range" id="threshold-slider" min="0" max="150" value="30" disabled>
+            </div>
+
+            <!-- Couleur sélectionnée -->
+            <div>
+                Couleur cible : <div id="color-indicator" class="color-preview"></div>
+            </div>
+
+            <!-- Téléchargement -->
+            <a id="download-btn" class="btn" style="display: none;">Télécharger le résultat</a>
+        </div>
+
+        <!-- Zone d'affichage -->
+        <div class="canvas-container">
+            <canvas id="photo-canvas"></canvas>
+        </div>
+    </div>
+
+    <script>
+        const uploadInput = document.getElementById('upload-input');
+        const canvas = document.getElementById('photo-canvas');
+        const ctx = canvas.getContext('2d');
+        const thresholdSlider = document.getElementById('threshold-slider');
+        const thresholdVal = document.getElementById('threshold-val');
+        const colorIndicator = document.getElementById('color-indicator');
+        const downloadBtn = document.getElementById('download-btn');
+
+        let originalImage = new Image();
+        let selectedColor = null; // Stockera l'objet {r, g, b} du pixel cliqué
+
+        // 1. Gestion de l'upload de l'image
+        uploadInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = (event) => {
+                originalImage.src = event.target.result;
+            };
+            reader.readAsDataURL(file);
+        });
+
+        // Quand l'image est chargée, on l'affiche dans le canvas
+        originalImage.onload = () => {
+            // Ajustement de la taille du canvas à l'image réelle
+            canvas.width = originalImage.naturalWidth;
+            canvas.height = originalImage.naturalHeight;
+            
+            // Dessin initial
+            ctx.drawImage(originalImage, 0, 0);
+            
+            // Activation du slider et reset de la couleur sélectionnée
+            thresholdSlider.disabled = false;
+            selectedColor = null;
+            colorIndicator.style.backgroundColor = 'transparent';
+            downloadBtn.style.display = 'none';
+        };
+
+        // 2. Clic sur la photo pour sélectionner le pixel original
+        canvas.addEventListener('click', (e) => {
+            if (!originalImage.src) return;
+
+            // Calculer la position réelle du clic par rapport à la taille affichée du canvas
+            const rect = canvas.getBoundingClientRect();
+            const scaleX = canvas.width / rect.width;
+            const scaleY = canvas.height / rect.height;
+
+            const x = Math.floor((e.clientX - rect.left) * scaleX);
+            const y = Math.floor((e.clientY - rect.top) * scaleY);
+
+            // Créer un canvas temporaire pour lire le pixel de l'image ORIGINALE pure
+            const tempCanvas = document.createElement('canvas');
+            tempCanvas.width = canvas.width;
+            tempCanvas.height = canvas.height;
+            const tempCtx = tempCanvas.getContext('2d');
+            tempCtx.drawImage(originalImage, 0, 0);
+
+            // Récupérer la couleur (RGBA) du pixel cliqué
+            const pixelData = tempCtx.getImageData(x, y, 1, 1).data;
+            
+            selectedColor = {
+                r: pixelData[0],
+                g: pixelData[1],
+                b: pixelData[2]
+            };
+
+            // Mettre à jour l'aperçu visuel de la couleur choisie
+            colorIndicator.style.backgroundColor = `rgb(${selectedColor.r}, ${selectedColor.g}, ${selectedColor.b})`;
+
+            // Appliquer l'effet
+            applyFilter();
+        });
+
+        // 3. Gestion des changements du slider
+        thresholdSlider.addEventListener('input', (e) => {
+            thresholdVal.innerText = e.target.value;
+            if (selectedColor) {
+                applyFilter();
+            }
+        });
+
+        // 4. Algorithme de traitement de l'image
+        function applyFilter() {
+            if (!selectedColor) return;
+
+            const threshold = parseInt(thresholdSlider.value);
+
+            // On redessine l'image de base propre sur le canvas
+            ctx.drawImage(originalImage, 0, 0);
+
+            // On récupère les pixels
+            const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            const data = imageData.data;
+
+            // Boucle à travers tous les pixels (incrément de 4 pour R, G, B, A)
+            for (let i = 0; i < data.length; i += 4) {
+                const r = data[i];
+                const g = data[i + 1];
+                const b = data[i + 2];
+
+                // Calcul de la distance euclidienne de couleur dans l'espace RGB
+                const distance = Math.sqrt(
+                    Math.pow(r - selectedColor.r, 2) +
+                    Math.pow(g - selectedColor.g, 2) +
+                    Math.pow(b - selectedColor.b, 2)
+                );
+
+                // Si la couleur est trop éloignée de la couleur cible, on la passe en niveaux de gris
+                if (distance > threshold) {
+                    // Formule standard de luminance pour les nuances de gris
+                    const gray = 0.299 * r + 0.587 * g + 0.114 * b;
+                    data[i]     = gray; // Rouge
+                    data[i + 1] = gray; // Vert
+                    data[i + 2] = gray; // Bleu
+                }
+            }
+
+            // On réinjecte les données modifiées dans le canvas
+            ctx.putImageData(imageData, 0, 0);
+
+            // Préparation du bouton de téléchargement
+            downloadBtn.href = canvas.toDataURL('image/jpeg');
+            downloadBtn.download = 'photo_retouchee.jpg';
+            downloadBtn.style.display = 'inline-block';
+        }
+    </script>
+</body>
+</html>
